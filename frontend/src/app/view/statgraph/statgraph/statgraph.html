@@ -1,0 +1,37 @@
+<div class="stat-container">
+  <!-- Tabs (Segmented Control im iOS-Stil) -->
+  <div class="segmented-tabs">
+    <button
+      [class.active]="selectedMetric() === 'temp'"
+      (click)="selectMetric('temp')">
+      Temp/h
+    </button>
+    <button
+      [class.active]="selectedMetric() === 'pressure'"
+      (click)="selectMetric('pressure')">
+      Pressure/h
+    </button>
+    <button
+      [class.active]="selectedMetric() === 'humidity'"
+      (click)="selectMetric('humidity')">
+      Humidity/h
+    </button>
+  </div>
+
+
+
+  <div class="graph-display">
+    <div class="current-value">{{ currentMetricLabel() }}</div>
+
+    <svg viewBox="0 0 300 70" class="line-chart">
+      <polyline
+        fill="none"
+        [attr.stroke]="lineColor()"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        [attr.points]="graphPoints()"
+      />
+    </svg>
+  </div>
+</div>

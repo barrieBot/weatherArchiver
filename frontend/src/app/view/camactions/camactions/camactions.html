@@ -1,0 +1,23 @@
+<div class="overlay-container">
+
+  <div class="graph-section">
+    <app-statgraph/>
+  </div>
+
+
+  <div class="controls-section">
+    <input
+      type="range"
+      min="0"
+      max="24"
+      [value]="currentHour()"
+      (input)="onTimeChange($event)"
+      class="apple-slider"
+    />
+    <div class="timestamps">
+      <span>00:00</span>
+      <span class="current-time">{{ formattedTime() }}</span>
+      <span>24:00</span>
+    </div>
+  </div>
+</div>

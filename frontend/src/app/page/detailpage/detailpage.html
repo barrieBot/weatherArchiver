@@ -1,0 +1,10 @@
+<div class="detail-container">
+  <!-- 1. Hintergrund: Kamera-Ansicht -->
+  <app-camviewer class="cam-background" [cameraId]="cameraId()" />
+
+  <!-- Zurück-Button (optional, um zur Suche zu kommen) -->
+  <button class="back-button" (click)="goBack()">← Zurück</button>
+
+  <!-- 2. Vordergrund: Das Apple-Mediaplayer-Overlay mit Graphen & Slider -->
+  <app-camactions class="cam-overlay" />
+</div>

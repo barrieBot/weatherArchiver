@@ -30,7 +30,7 @@ jobs:
 
       - name: Docker Image bauen
         run: |
-          docker build -t ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest .
+          docker build -t ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest ./frontend
 
       - name: Docker Image zu ECR hochladen (Push)
         run: |

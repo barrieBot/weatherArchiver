@@ -36,11 +36,6 @@ jobs:
         run: |
           docker push ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
 
-      - name: App Runner Service ARN automatisch ermitteln
-        run: |
-          SERVICE_ARN=$(aws apprunner list-services --query "ServiceSummaryList[?ServiceName=='weather-archiver-frontend'].ServiceArn" --output text)
-          echo "SERVICE_ARN=$SERVICE_ARN" >> $GITHUB_ENV
-
       - name: App Runner Deployment starten
         run: |
-          aws apprunner start-deployment --service-arn ${{ env.SERVICE_ARN }}
+          aws ecs update-service --cluster weather-cluster --service weather-express-service --force-new-deployment

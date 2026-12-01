@@ -1,26 +1,27 @@
-import {Component, computed, signal} from '@angular/core';
-import {Statgraph} from '../../statgraph/statgraph/statgraph';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { Statgraph } from '../../statgraph/statgraph/statgraph';
+
+const LAST_HOUR = 23;
 
 @Component({
-  imports: [
-    Statgraph
-  ],
   selector: 'app-camactions',
-  styleUrl: './camactions.css',
+  imports: [Statgraph],
   templateUrl: './camactions.html',
+  styleUrl: './camactions.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Camactions {
+  readonly currentHour = signal(12);
 
-  currentHour = signal<number>(12);
+  readonly formattedTime = computed(() => `${String(this.currentHour()).padStart(2, '0')}:00 Uhr`);
 
-  formattedTime = computed(() => {
-    const hour = this.currentHour();
-    const formatted = hour < 10 ? `0${hour}:00` : `${hour}:00`;
-    return `${formatted} Uhr`;
+  /** Füllt den Slider-Track bis zur aktuellen Stunde. */
+  readonly sliderBackground = computed(() => {
+    const progress = (this.currentHour() / LAST_HOUR) * 100;
+    return `linear-gradient(to right, #ffffff 0%, #ffffff ${progress}%, rgba(255, 255, 255, 0.22) ${progress}%, rgba(255, 255, 255, 0.22) 100%)`;
   });
 
-  onTimeChange(event: Event) {
-    const inputElement = event.target as HTMLInputElement;
-    this.currentHour.set(Number(inputElement.value));
+  onTimeChange(event: Event): void {
+    this.currentHour.set(Number((event.target as HTMLInputElement).value));
   }
 }

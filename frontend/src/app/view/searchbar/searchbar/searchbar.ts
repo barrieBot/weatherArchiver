@@ -1,47 +1,78 @@
-import {Component, computed, output, signal} from '@angular/core';
-import {Searchsugestion} from '../../searchsuggestion/searchsugestion/searchsugestion';
-import {FormsModule} from '@angular/forms';
-import {CommonModule} from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, output, signal } from '@angular/core';
+import { LOCATIONS, type CameraLocation } from '../../../shared/locations';
+import { SearchSuggestion } from '../../searchsuggestion/searchsuggestion/search-suggestion';
 
 @Component({
-  imports: [
-    Searchsugestion,
-    FormsModule,
-    CommonModule
-  ],
   selector: 'app-searchbar',
-  styleUrl: './searchbar.css',
+  imports: [SearchSuggestion],
   templateUrl: './searchbar.html',
+  styleUrl: './searchbar.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Searchbar {
+  readonly searchQuery = signal('');
+  readonly activeIndex = signal(0);
 
+  readonly suggestionSelected = output<CameraLocation>();
 
-  searchQuery = signal<string>('');
-
-  suggestionSelected = output<{ id: string; name: string }>();
-
-  private mockSuggestions = [
-    { id: '1', name: 'Wien' },
-    { id: '2', name: 'Linz' },
-    { id: '3', name: 'Graz' },
-    { id: '4', name: 'Paris' }
-  ];
-
-
-  filteredSuggestions = computed(() => {
-    const query = this.searchQuery().toLowerCase().trim();
-    if (!query) return [];
-    return this.mockSuggestions.filter(item =>
-      item.name.toLowerCase().includes(query)
+  readonly filteredSuggestions = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    if (!query) {
+      return [];
+    }
+    return LOCATIONS.filter((location) =>
+      `${location.name} ${location.region} ${location.camera}`.toLowerCase().includes(query),
     );
   });
 
-  onSearchChange(value: string) {
-    this.searchQuery.set(value);
+  readonly showSuggestions = computed(
+    () => this.searchQuery().trim().length > 0 && this.filteredSuggestions().length > 0,
+  );
+
+  onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+    this.activeIndex.set(0);
   }
 
-  onSuggestionSelected(item: { id: string; name: string }) {
-    this.suggestionSelected.emit(item);
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      this.clear();
+      return;
+    }
+
+    if (!this.showSuggestions()) {
+      return;
+    }
+
+    const lastIndex = this.filteredSuggestions().length - 1;
+
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        this.activeIndex.update((index) => Math.min(index + 1, lastIndex));
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        this.activeIndex.update((index) => Math.max(index - 1, 0));
+        break;
+      case 'Enter':
+        event.preventDefault();
+        this.select(this.filteredSuggestions()[this.activeIndex()]);
+        break;
+      default:
+        break;
+    }
   }
 
+  select(location: CameraLocation | undefined): void {
+    if (!location) {
+      return;
+    }
+    this.suggestionSelected.emit(location);
+  }
+
+  clear(): void {
+    this.searchQuery.set('');
+    this.activeIndex.set(0);
+  }
 }

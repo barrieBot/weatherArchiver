@@ -1,26 +1,20 @@
-import {Component, computed, input} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { findLocation } from '../../../shared/locations';
 
 @Component({
-  imports: [],
   selector: 'app-camviewer',
-  styleUrl: './camviewer.css',
   templateUrl: './camviewer.html',
+  styleUrl: './camviewer.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Camviewer {
+  /** ID des Ortes, die von der Detailseite übergeben wird. */
+  readonly cameraId = input<string | null>(null);
 
-  // Input-Signal empfängt die ID aus der Detailpage
-  cameraId = input<string | null>(null);
+  readonly location = computed(() => findLocation(this.cameraId()));
 
-  // Generiert je nach ID eine andere Hintergrundfarbe
-  backgroundColor = computed(() => {
-    const id = this.cameraId();
-    switch (id) {
-      case '1': return '#1a365d';
-      case '2': return '#22543d';
-      case '3': return '#742a2a';
-      case '4': return '#553c9a';
-      default: return '#111111';
-    }
+  readonly background = computed(() => {
+    const [from, to] = this.location()?.gradient ?? ['#101418', '#1e2733'];
+    return `linear-gradient(160deg, ${from} 0%, ${to} 100%)`;
   });
-
 }

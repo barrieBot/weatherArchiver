@@ -1,8 +1,0 @@
-<ul class="suggestions-list">
-  @for (item of suggestions(); track item.id) {
-    <li class="suggestion-item" (click)="selectItem(item)">
-      <span class="icon">📍</span>
-      <span class="text">{{ item.name }}</span>
-    </li>
-  }
-</ul>

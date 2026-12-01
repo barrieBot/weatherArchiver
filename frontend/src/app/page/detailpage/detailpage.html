@@ -1,10 +1,35 @@
 <div class="detail-container">
-  <!-- 1. Hintergrund: Kamera-Ansicht -->
-  <app-camviewer class="cam-background" [cameraId]="cameraId()" />
+  <!-- Hintergrund: Kamera-Ansicht -->
+  <app-camviewer class="cam-background" [cameraId]="location()?.id ?? null" />
 
-  <!-- Zurück-Button (optional, um zur Suche zu kommen) -->
-  <button class="back-button" (click)="goBack()">← Zurück</button>
+  <header class="detail-header">
+    <button type="button" class="back-button" (click)="goBack()">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M14.5 5 8 12l6.5 7"
+        />
+      </svg>
+      Zurück
+    </button>
 
-  <!-- 2. Vordergrund: Das Apple-Mediaplayer-Overlay mit Graphen & Slider -->
+    @if (location(); as location) {
+      <div class="location-title">
+        <span class="location-name">{{ location.name }}</span>
+        <span class="location-region">{{ location.region }}</span>
+      </div>
+    } @else {
+      <div class="location-title">
+        <span class="location-name">Unbekannter Ort</span>
+        <span class="location-region">Keine Kamera gefunden</span>
+      </div>
+    }
+  </header>
+
+  <!-- Vordergrund: Graphen und Zeit-Slider -->
   <app-camactions class="cam-overlay" />
 </div>

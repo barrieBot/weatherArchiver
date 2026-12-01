@@ -1,24 +1,19 @@
-import {Component, inject} from '@angular/core';
-import {Router} from '@angular/router';
-import {Searchbar} from '../../view/searchbar/searchbar/searchbar';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { Searchbar } from '../../view/searchbar/searchbar/searchbar';
+import type { CameraLocation } from '../../shared/locations';
 
 @Component({
-  imports: [
-    Searchbar
-  ],
   selector: 'app-startpage',
-  styleUrl: './startpage.css',
+  imports: [Searchbar],
   templateUrl: './startpage.html',
+  styleUrl: './startpage.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Startpage {
+  private readonly router = inject(Router);
 
-  private router = inject(Router);
-
-  constructor() {}
-
-  onSuggestionSelected(item: { id: string; name: string }) {
-    // Navigation zur Detailseite mit der ID des Vorschlags
-    this.router.navigate(['/location', item.id]);
+  onSuggestionSelected(location: CameraLocation): void {
+    void this.router.navigate(['/location', location.id]);
   }
-
 }

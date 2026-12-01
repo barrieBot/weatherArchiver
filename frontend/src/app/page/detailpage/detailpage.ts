@@ -1,30 +1,28 @@
-import {Component, signal} from '@angular/core';
-import {ActivatedRoute, Router} from '@angular/router';
-import {Camviewer} from '../../view/camviewer/camviewer/camviewer';
-import {Camactions} from '../../view/camactions/camactions/camactions';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { findLocation } from '../../shared/locations';
+import { Camactions } from '../../view/camactions/camactions/camactions';
+import { Camviewer } from '../../view/camviewer/camviewer/camviewer';
 
 @Component({
-  imports: [
-    Camviewer,
-    Camactions
-  ],
   selector: 'app-detailpage',
-  styleUrl: './detailpage.css',
+  imports: [Camviewer, Camactions],
   templateUrl: './detailpage.html',
+  styleUrl: './detailpage.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Detailpage {
+  private readonly router = inject(Router);
+  private readonly locationId = toSignal(
+    inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id'))),
+    { initialValue: null },
+  );
 
-  cameraId = signal<string | null>(null);
+  readonly location = computed(() => findLocation(this.locationId()));
 
-  constructor(private route: ActivatedRoute, private router: Router) {}
-
-  ngOnInit() {
-    const id = this.route.snapshot.paramMap.get('id');
-    this.cameraId.set(id);
+  goBack(): void {
+    void this.router.navigate(['/']);
   }
-
-  goBack() {
-    this.router.navigate(['/']);
-  }
-
 }

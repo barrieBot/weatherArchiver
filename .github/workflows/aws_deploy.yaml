@@ -36,6 +36,6 @@ jobs:
         run: |
           docker push ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
 
-      - name: App Runner Deployment starten
+      - name: ECR Deployment starten
         run: |
           aws ecs update-service --cluster weather-cluster --service weather-express-service --force-new-deployment

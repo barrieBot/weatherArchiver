@@ -1,0 +1,10 @@
+services:
+  weather-cam-client:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ${IMAGES_DIR:-./images}:/app/images:ro
+    environment:
+      - IMAGES_DIR=/app/images
+    restart: unless-stopped

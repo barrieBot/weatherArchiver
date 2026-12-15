@@ -2,12 +2,29 @@
 
 **Course:** Serverless Computing (SERVL-S5)  
 **Deliverable:** Hand-In 2: Arc42 Draft  
-**Status:** Architecture baseline for review and further editing  
+**Status:** Proposed architecture — Hand-In 2 draft\
 **Source:** Team concept provided in `summary_arc42.txt`
 
-> **Attribution / disclaimer:** The architectural concept in this draft was provided by [barrieBot](https://github.com/barrieBot) in `summary_arc42.txt`. An AI assistant structured and formatted that concept as this Markdown document. This draft has not yet been validated against the implementation or approved by the team.
+> **Attribution / disclaimer:** The architectural concept in this draft was provided by [barrieBot](https://github.com/barrieBot) in `summary_arc42.txt`. An AI assistant structured that concept into this document and added diagrams and requirement references. These additions explain the concept; they do not represent new technology decisions or a verified implementation status.
 
 > This document describes the proposed architecture, not a verified implementation status. It preserves the team's baseline concept. Alternatives mentioned in the concept (such as JavaScript/Java, SQS/EventBridge, or pre-signed URLs/CDN) remain open rather than being presented as finalized decisions. Sections 4 and 5 form the minimum scope of the draft hand-in.
+
+**Requirements reference:** [Semester project specification and FAQs](semester_project_serverless_computing_and_FAQs_2024.md).
+
+### Contents
+
+- [1. Introduction and Goals](#1-introduction-and-goals)
+- [2. Architecture Constraints](#2-architecture-constraints)
+- [3. Context and Scope](#3-context-and-scope)
+- [4. Solution Strategy](#4-solution-strategy)
+- [5. Building Block View](#5-building-block-view)
+- [6. Runtime View](#6-runtime-view)
+- [7. Deployment View](#7-deployment-view)
+- [8. Cross-cutting Concepts](#8-cross-cutting-concepts)
+- [9. Architecture Decisions](#9-architecture-decisions)
+- [10. Quality Requirements](#10-quality-requirements)
+- [11. Risks and Technical Debt](#11-risks-and-technical-debt)
+- [12. Glossary](#12-glossary)
 
 ## 1. Introduction and Goals
 
@@ -70,6 +87,21 @@ Public weather/camera sources are typically pull-based rather than push-based. T
 - **Availability:** Available dates and hours for a topic.
 - **Period response:** Video URL and temperature/humidity/pressure series for the requested topic and time period.
 
+### 3.3 System Context
+
+```mermaid
+flowchart LR
+    user["Browser user"]
+    camera["Webcam / Docker test client"]
+    archive["The Weather Archive"]
+    user -->|"Topic search, date/hour selection"| archive
+    archive -->|"Weather series, video URLs, availability"| user
+    camera -->|"REST POST: image, topic, timestamp, weather; X-API-Key"| archive
+    archive -->|"HTTP success / error status"| camera
+```
+
+The system includes the frontend, backend services, key management, and its storage/cache integrations. The browser user and uploading clients are external actors. The Docker client is supplied as a test tool, not as a substitute for the ingestion API.
+
 ## 4. Solution Strategy
 
 ### 4.1 Push Ingestion and Read API
@@ -87,7 +119,7 @@ The read API returns S3 pre-signed URLs or CDN links for pre-compiled videos and
 
 PictureService is triggered asynchronously when a new database entry is created. It retrieves the image from S3, resizes/compresses it, and stores the result in S3.
 
-The event/queue mechanism remains to be selected; the baseline mentions SQS or EventBridge. A direct RDS insert trigger is not assumed to be available.
+The baseline describes asynchronous event/queue infrastructure, for example SQS or EventBridge. The triggering event represents a newly created database entry; the specific event source is not fixed here. The project FAQ permits a suitable event source rather than requiring a direct RDS insert trigger.
 
 ### 4.4 Scheduled VideoService
 
@@ -107,11 +139,62 @@ For topic and time-period requests, the API checks Redis before PostgreSQL:
 
 Cache TTL and invalidation must align with new data/video creation and media URL expiry.
 
+### 4.6 Relationship to Project Requirements
+
+| Requirement area | Strategy and responsible building blocks | User stories |
+| --- | --- | --- |
+| Search and historical weather presentation | Angular homepage/topic page backed by topic, availability, and period GET endpoints. | 1–10 |
+| Authenticated uploads and client error handling | Topic-scoped API keys and ingestion Lambda. | 11–13 |
+| Image and metadata persistence | Ingestion writes media to S3 and metadata to PostgreSQL; the read API retrieves archived information. | 14–17 |
+| Cache-first reads | Redis cache-aside; a period cache hit must not access PostgreSQL. | 18–21 |
+| Asynchronous image processing | New-entry notification invokes PictureService, which reads and writes S3. | 22–25 |
+| Scheduled video generation | VideoService compiles unused snapshots for a topic/time period, stores a video in S3, and records snapshot usage. | 26–30 |
+
+The project specification additionally requires **hourly average weather values**. The weather series displayed in the topic-page plot must satisfy this requirement. The baseline does not assign the averaging calculation to a specific component; this draft does not introduce a new processing service or choose a calculation/storage mechanism.
+
 ## 5. Building Block View
 
 ### 5.1 Overview
 
 The application consists of an Angular frontend, API/authentication Lambdas, PictureService, VideoService, and a containerized test client. PostgreSQL, Redis, and S3 provide persistence, caching, and media storage.
+
+#### Level 1: Main Building Blocks
+
+```mermaid
+flowchart TB
+    browser["Browser user"]
+    client["Webcam / containerized test client"]
+
+    subgraph system["The Weather Archive — proposed architecture"]
+        frontend["Angular frontend"]
+        gateway["API Gateway"]
+        api["API & Auth Lambdas\nRegistration, ingestion, reads"]
+        events["Asynchronous new-entry notification\nEvent/queue mechanism"]
+        picture["PictureService Lambda"]
+        schedule["Scheduled trigger"]
+        video["VideoService Lambda"]
+        db[("PostgreSQL")]
+        cache[("Redis cache")]
+        s3[("S3: raw images, compressed images, videos")]
+    end
+
+    browser -->|"Use web application"| frontend
+    frontend -->|"Topic / availability / period GET requests"| gateway
+    client -->|"Authenticated POST upload"| gateway
+    gateway --> api
+    api -->|"Metadata and client-key persistence / reads"| db
+    api -->|"Cache-aside reads and writes"| cache
+    api -->|"Raw image upload / media references"| s3
+    api -->|"After new database entry"| events
+    events --> picture
+    picture -->|"Read raw image; write compressed image"| s3
+    schedule --> video
+    video -->|"Read unused snapshots; mark used; record video"| db
+    video -->|"Read images; write compiled video"| s3
+    frontend -->|"Load media directly using returned URLs"| s3
+```
+
+**Diagram scope:** Connections show logical dependencies, not separate infrastructure resources for each arrow. Direct browser media delivery follows the baseline's pre-signed URL/CDN approach; the diagram shows the S3 option without selecting against the CDN alternative. PostgreSQL is not queried on a period cache hit. The event source is abstract, and the scheduled trigger does not imply a newly selected scheduling technology.
 
 | Building block | Main responsibility | Main dependencies |
 | --- | --- | --- |
@@ -142,6 +225,29 @@ The application consists of an Angular frontend, API/authentication Lambdas, Pic
 ### 5.3 API & Auth Lambdas
 
 Implemented in JavaScript/Node.js and/or Java.
+
+#### Level 2: Logical Responsibilities within API & Auth
+
+```mermaid
+flowchart LR
+    registration["Client registration / key issuance"]
+    ingestion["Ingestion"]
+    reads["Read API"]
+    db[("PostgreSQL")]
+    redis[("Redis")]
+    storage[("S3")]
+    event["New-entry notification"]
+
+    registration -->|"Client, topic, hashed API key"| db
+    ingestion -->|"Validate key/topic; insert snapshot metadata"| db
+    ingestion -->|"Store raw image"| storage
+    ingestion -->|"Notify after database insert"| event
+    reads -->|"Check/populate period cache"| redis
+    reads -->|"Topic/availability reads; period reads on cache miss"| db
+    reads -->|"Media references / URLs"| storage
+```
+
+These are responsibilities within the API/authentication building block, not a decision to deploy exactly three Lambda functions. The baseline leaves the physical function split unspecified.
 
 | Interface | Responsibility |
 | --- | --- |
@@ -199,6 +305,18 @@ Configuration is supplied through `.env`:
 | PostgreSQL | Topics, `webcam_clients`, videos, snapshots, weather metadata, and `used_in_video` tracking. |
 | Redis | Cached topic/time-period read responses. |
 | S3 | Raw images, compressed images, and compiled videos. |
+
+The snapshot information includes the topic, timestamp, image location, temperature, humidity, pressure, and usage tracking. Client information associates a client and its hashed key with a topic. Video information identifies compiled output. These are conceptual data responsibilities, not a finalized SQL schema.
+
+### 5.8 Interface Boundaries
+
+- **Client → ingestion:** REST POST with image/topic/weather data and the `X-API-Key` header. The ingestion path performs authentication and topic authorization before accepting the upload.
+- **Frontend → read API:** Topic search, date/hour availability, and period data. The period response contains weather series and a media URL; the browser loads media separately.
+- **Ingestion → PictureService:** An asynchronous notification follows creation of a snapshot database entry. Compression is outside the synchronous ingestion work.
+- **Scheduler → VideoService:** A time-based invocation initiates compilation for the target period.
+- **Services → storage:** S3 holds media; PostgreSQL holds metadata and usage state; Redis holds cached read responses.
+
+Payload schemas, event fields, and individual Lambda boundaries are not specified by the supplied baseline. The endpoint paths and responsibilities above are preserved without inventing those contracts.
 
 ## 6. Runtime View
 

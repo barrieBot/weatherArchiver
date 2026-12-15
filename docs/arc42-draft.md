@@ -104,54 +104,16 @@ The system includes the frontend, backend services, key management, and its stor
 
 ## 4. Solution Strategy
 
-### 4.1 Push Ingestion and Read API
-
-Ingestion and read API Lambdas handle two main request types:
-
-- **Authenticated webcam POST uploads:** Validate the client and topic, save the image to S3, insert metadata into PostgreSQL, and emit a new-entry notification.
-- **Frontend GET queries:** Provide autocomplete topics, date/hour availability, and topic/time-period data using Redis cache-aside.
-
-### 4.2 Direct Object Storage Media Delivery
-
-The read API returns S3 pre-signed URLs or CDN links for pre-compiled videos and snapshots. Video streaming and image delivery are not proxied through Lambda/API Gateway.
-
-### 4.3 Decoupled PictureService
-
-PictureService is triggered asynchronously when a new database entry is created. It retrieves the image from S3, resizes/compresses it, and stores the result in S3.
-
-The baseline describes asynchronous event/queue infrastructure, for example SQS or EventBridge. The triggering event represents a newly created database entry; the specific event source is not fixed here. The project FAQ permits a suitable event source rather than requiring a direct RDS insert trigger.
-
-### 4.4 Scheduled VideoService
-
-VideoService runs on a schedule for a specific time period. It:
-
-1. Reads unused snapshots for a topic from PostgreSQL (`used_in_video = false`).
-2. Builds a video from those snapshots.
-3. Uploads the video to S3.
-4. Marks the included snapshots as used so that they are never reused in future compilations.
-
-### 4.5 Cache-Aside Reads
-
-For topic and time-period requests, the API checks Redis before PostgreSQL:
-
-- **Cache hit:** Return the cached result without querying PostgreSQL.
-- **Cache miss:** Query PostgreSQL/S3, populate Redis, and return the result.
-
-Cache TTL and invalidation must align with new data/video creation and media URL expiry.
-
-### 4.6 Relationship to Project Requirements
-
-| Requirement area | Strategy and responsible building blocks | User stories |
-| --- | --- | --- |
-| Search and historical weather presentation | Angular homepage/topic page backed by topic, availability, and period GET endpoints. | 1–10 |
-| Authenticated uploads and client error handling | Topic-scoped API keys and ingestion Lambda. | 11–13 |
-| Image and metadata persistence | Ingestion writes media to S3 and metadata to PostgreSQL; the read API retrieves archived information. | 14–17 |
-| Cache-first reads | Redis cache-aside; a period cache hit must not access PostgreSQL. | 18–21 |
-| Asynchronous image processing | New-entry notification invokes PictureService, which reads and writes S3. | 22–25 |
-| Scheduled video generation | VideoService compiles unused snapshots for a topic/time period, stores a video in S3, and records snapshot usage. | 26–30 |
-
-The project specification additionally requires **hourly average weather values**. The weather series displayed in the topic-page plot must satisfy this requirement. The baseline does not assign the averaging calculation to a specific component; this draft does not introduce a new processing service or choose a calculation/storage mechanism.
-
+| Quality Goal | Scenario | Solution Approach | Details |
+|---|---|---| --- |
+| Scalability | Continuous growth of image and video data | Amazon S3 provides scalable object storage for binary files. | [Section 5.7](#57-data-and-storage-building-blocks) |
+| Data Integrity | Consistent storage of weather measurements and associated metadata | Amazon RDS PostgreSQL ensures relational integrity and transactional consistency. | [Section 5.7](#57-data-and-storage-building-blocks) |
+| Performance | Frequently requested historical weather data | Redis Cloud implements the cache-aside pattern to reduce database access and response times. | [Section 8.2](#82-cache-aside-and-database-bypass), [ADR-003](#adr-003-redis-cache-aside-skipping-the-database-on-a-hit) |
+| Cost Efficiency | Fluctuating workloads and periodic processing tasks | AWS Lambda enables on-demand execution and reduces idle computing costs. | [Section 7](#7-deployment-view), [ADR-004](#adr-004-event-driven-pictureservice-and-non-reusing-scheduled-videoservice) |
+| Reliability | Image processing failures or temporary workload peaks | Amazon SQS decouples data ingestion from image processing and enables automatic retries. | [Section 6.2](#62-asynchronous-picture-compression) |
+| Performance | Computationally intensive video generation and weather data aggregation | Scheduled background processing using Amazon EventBridge Scheduler enables precomputation of results. | [Section 6.3](#63-scheduled-video-compilation), [ADR-001](#adr-001-pre-compiled-scheduled-s3-videos-over-live-stream-proxying) |
+| Maintainability | Independent modification and extension of application functionality | Separation of responsibilities into independently deployable components. | [Section 5.1](#51-overview) |
+| Security | Prevention of unauthorized data submissions | API key validation for webcam submissions and least-privilege access permissions for AWS resources. | [Section 8.1](#81-api-key-security-and-topic-scoping), [ADR-002](#adr-002-push-post-ingestion-and-containerized-five-minute-test-client) |
 ## 5. Building Block View
 
 ### 5.1 Overview
